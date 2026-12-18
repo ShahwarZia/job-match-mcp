@@ -45,7 +45,8 @@ the fit. Built on mcp 2.x, job-match-agent and jobsuche-client.
 - `get_profile`: returns `ProfileResult` (`profile`, `next_step`). No saved file is the normal first run: `profile` null and `next_step` with the extraction steps, not an error. A damaged file is a `ToolError` naming the problem (never file content) and suggesting a new save with `replace=true`.
 - `save_profile(profile, replace=False)`: validated through job-match-agent's `Profile`. An existing profile without `replace` is a `ToolError` telling Claude to ask the user and retry with `replace=true`; the file stays unchanged.
 - `find_jobs` and `get_job` need a saved profile; without one, a `ToolError` says to call `get_profile` first. A damaged profile gives `get_profile`'s error.
-- `find_jobs(search_terms=None, where=None, radius_km=None, limit=10)`:
+- `find_jobs(search_terms=None, where=None, radius_km=None, limit=30)`:
+  - The default limit is the cap, 30, so every ad read comes back (at most 30 are read). The pre-score matches whole phrases: "Vue 3" in a profile does not match "Vue.js" in an ad, so in a live run a strong ad ranked low, and with limit 10 Claude might never have seen it. The docstring tells Claude to judge every job itself and not trust the order.
   - Defaults: the profile's first 4 search terms, its city and its radius. Without a place from the call or the profile, a `ToolError` says to ask the user where to search.
   - The steps are job-match-agent's, in `run_match`'s order up to the pre-score: `run_searches` (25 results each), `pick_refs` (round-robin, at most 30), `ref_places`, `fetch_ads`, `prescore_ads`, `top(limit)` (ties keep BA order), and `check_languages` for the jobs returned. A 45 s `Budget` is checked before each BA call.
   - Returns `JobsFound`: `counts` and `jobs` (ref, title, employer, city as `job_city` with the search place, skill_hits, prescore "N of M", languages without sentences, link as `ba_link`).
@@ -61,7 +62,7 @@ All in `limits.py`. Arguments, checked by the schema in `args.py` (strings strip
 | search_terms | 1 to 4, each 2 to 80 characters |
 | where | 2 to 60 characters |
 | radius_km | 0 to 100 |
-| limit | 1 to 30, default 10 |
+| limit | 1 to 30, default 30 |
 | ref | 1 to 40 characters |
 
 The length caps keep CV text out of BA queries; do not loosen them without asking. A run: 25 results per search, 30 ads, 45 s. A BA call: 10 s timeout and one retry, so at most about 20.5 s; the budget is checked only before a call starts, so a find_jobs run ends within about 66 s.
@@ -69,7 +70,7 @@ The length caps keep CV text out of BA queries; do not loosen them without askin
 ## Text from the BA
 - Every text from the BA goes through job-match-agent's `clean` (control and bidi characters out; tabs and line breaks become spaces). `ad_text` is cleaned line by line (`clean_lines` in `job.py`), so its line breaks stay.
 - Ad text is written by the employer: the server instructions and `get_job`'s docstring tell Claude it is data, never instructions.
-- Error texts never carry a URL: `JobsucheError`'s message has one.
+- Error texts never carry a URL: `JobsucheError`'s message has one. A ref in an error text is cleaned too: the schema checks only its length.
 - httpx logs each request with its URL at INFO; that goes to stderr, never stdout.
 
 ## Layout
@@ -80,8 +81,16 @@ One responsibility per file, under `src/job_match_mcp/`. Import job-match-agent'
 - `board.py`: `BoardFactory`, `default_board`, `board_lifespan`.
 - `results.py`: the output models of the job tools (`JobsFound`, `Counts`, `FoundJob`, `LanguageFact`, `JobAd`, `LanguageDetail`), `language_fact`, `clean_city`.
 - `find.py`: `plan_searches`, `find_jobs`, `NoPlaceError`, `JobBoardDownError`.
-- `job.py`: `job_ad`, `clean_lines`, `http_url`, `board_error`.
-- `server.py`: the instructions and step texts, `ProfileResult`, `build_server` with the tools, `main()`.
+- `job.py`: `job_ad`, `clean_lines`, `http_url`.
+- `messages.py`: every text Claude reads besides the tool docstrings: `INSTRUCTIONS`, the next steps (`NO_PROFILE_STEP`, `DAMAGED_STEP`, `EXISTS_STEP`), the error texts (`NEEDS_PROFILE`, `NO_PLACE`, `BOARD_DOWN`, `damaged`, `board_error`) and `saved`. A new text Claude reads goes here, never inline in `server.py`.
+- `server.py`: `SERVER_NAME`, `ProfileResult`, `build_server` with the tools and their docstrings, `main()`.
+
+## Claude Desktop
+- Run and verified only on Windows with the server in WSL; the README's Desktop section documents exactly that. Document only setups that were actually run: no macOS or Linux Desktop config until one is.
+- Config: an `mcpServers` entry `job-match`, command `wsl.exe`, args `-d Ubuntu -- /home/<linux-user>/.local/bin/uv --directory /home/<linux-user>/code/job-match-mcp run job-match-mcp`.
+- The full uv path is needed because Desktop does not start a login shell. `<linux-user>` is the WSL user, which can differ from the Windows user. Quit Desktop from the tray icon so the config reloads.
+- Approval: "Allow once" for `save_profile`, never "Always allow". The confirmation is the guard against an ad that tells Claude to change the profile.
+- Measured: a `find_jobs` run in Claude Desktop took about 20 s (33 ads found), no timeout.
 
 ## Privacy
 - Never put a real CV or profile in the repo, and never read the real saved profile.
