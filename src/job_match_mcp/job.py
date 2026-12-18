@@ -1,14 +1,14 @@
-"""One job ad for get_job: its facts and its text, cleaned and cut."""
+"""One job ad for get_job: its facts and its text, cleaned and cut. Its error
+texts are in messages.py."""
 
 from urllib.parse import urlsplit
 
 from job_match_agent.language import check_languages
-from job_match_agent.output import APPLY_SCHEMES, GONE, clean
+from job_match_agent.output import APPLY_SCHEMES, clean
 from job_match_agent.pipeline import FetchedAd, ad_text, ba_link, prescore_ads
-from job_match_agent.pipeline.fetch import NOT_FOUND
 from job_match_agent.profile import Profile
 from job_match_agent.tools import job_city
-from jobsuche_client import JobDetails, JobsucheError
+from jobsuche_client import JobDetails
 
 from job_match_mcp.limits import AD_TEXT_CHARS
 from job_match_mcp.results import JobAd, LanguageDetail, clean_city
@@ -60,12 +60,3 @@ def http_url(url: str | None) -> str | None:
     except ValueError:  # a broken URL from the ad, e.g. "http://[x"
         return None
     return url if scheme in APPLY_SCHEMES else None
-
-
-def board_error(ref: str, exc: JobsucheError) -> str:
-    """A BA failure for get_job, without the URL the error carries."""
-    if exc.status_code == NOT_FOUND:
-        return f"{ref}: {GONE}."
-    if exc.status_code is None:
-        return "The job board did not respond. Try again later."
-    return f"The job board returned HTTP {exc.status_code}."

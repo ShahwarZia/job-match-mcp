@@ -8,8 +8,9 @@ from mcp import Client
 from mcp.types import CallToolResult, TextContent
 
 from job_match_mcp.limits import AD_TEXT_CHARS
+from job_match_mcp.messages import NEEDS_PROFILE
 from job_match_mcp.results import JobAd
-from job_match_mcp.server import NEEDS_PROFILE, build_server
+from job_match_mcp.server import build_server
 from job_match_mcp.store import ProfileStore
 
 FRENCH = "Ihr Profil: Sehr gute Deutschkenntnisse und gute Französischkenntnisse."

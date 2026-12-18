@@ -9,13 +9,8 @@ from mcp import Client, StdioServerParameters
 from mcp.server import MCPServer
 from mcp.types import CallToolResult, TextContent
 
-from job_match_mcp.server import (
-    INSTRUCTIONS,
-    NO_PROFILE_STEP,
-    SERVER_NAME,
-    build_server,
-    main,
-)
+from job_match_mcp.messages import INSTRUCTIONS, NO_PROFILE_STEP
+from job_match_mcp.server import SERVER_NAME, build_server, main
 from job_match_mcp.store import ProfileStore
 
 STDIO_TIMEOUT_S = 30

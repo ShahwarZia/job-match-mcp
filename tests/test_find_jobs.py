@@ -9,8 +9,9 @@ from mcp import Client
 from mcp.types import CallToolResult, TextContent
 
 from job_match_mcp.limits import MAX_ADS, RESULTS_PER_SEARCH, TIME_BUDGET_S
+from job_match_mcp.messages import BOARD_DOWN, NEEDS_PROFILE, NO_PLACE
 from job_match_mcp.results import JobsFound
-from job_match_mcp.server import BOARD_DOWN, NEEDS_PROFILE, NO_PLACE, build_server
+from job_match_mcp.server import build_server
 from job_match_mcp.store import ProfileStore
 
 
