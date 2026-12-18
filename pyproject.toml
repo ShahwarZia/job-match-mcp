@@ -51,6 +51,11 @@ follow_untyped_imports = true
 init_forbid_extra = true
 init_typed = true
 
+# The entry script: arguments, the client and printing only. Its logic is in
+# job_match_mcp.record and counts.
+[tool.coverage.run]
+omit = ["scripts/record_replay.py"]
+
 [tool.pytest]
 testpaths = ["tests"]
 strict = true
