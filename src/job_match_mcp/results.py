@@ -44,6 +44,23 @@ class JobsFound(BaseModel):
     jobs: list[FoundJob]
 
 
+class LanguageDetail(LanguageFact):
+    sentence: str  # the ad sentence, cut to 300 characters
+
+
+class JobAd(BaseModel):
+    ref: str
+    title: str
+    employer: str
+    city: str | None
+    link: str
+    external_url: str | None  # http or https only
+    skill_hits: list[str]
+    languages: list[LanguageDetail]
+    ad_text: str  # title and description, written by the employer
+    truncated: bool
+
+
 def language_fact(check: LanguageCheck) -> LanguageFact:
     return LanguageFact(
         language=check.language,
