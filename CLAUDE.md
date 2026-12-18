@@ -30,21 +30,31 @@ the fit. Built on mcp 2.x, job-match-agent and jobsuche-client.
 - mcp 2.x (`mcp>=2.3,<3`): the server is `MCPServer` (`from mcp.server import MCPServer`), the client `mcp.Client`. Never v1's `mcp.server.fastmcp` or `FastMCP`.
 - Change none of these without asking.
 
-## Planned tools
-None exists yet.
+## Server
+- Claude Desktop or Claude Code starts it over stdio (`job-match-mcp`, `main()` in `server.py`). Nothing may print to stdout: it carries the JSON-RPC stream. The SDK logs to stderr.
+- First run: `get_profile` finds no file and returns `next_step`; Claude asks for the CV (PDF or DOCX), extracts a profile in `save_profile`'s schema, shows it, and saves it only after the user confirms. Later chats read the saved file.
+- The server instructions tell Claude to call `get_profile` first, never to save without the user's confirmation, and never to put a name, contact details, address, date of birth, nationality or employer into a profile.
+- Tool docstrings are what Claude reads: what the tool does and when to call it, 1 to 3 sentences. Pydantic models used as schemas get no docstring (it would become the schema's description); a comment above them instead.
+- Annotations: read-only tools set `read_only_hint`; a tool that can replace data sets `destructive_hint`.
+
+## Tools
+- `get_profile`: returns `ProfileResult` (`profile`, `next_step`). No saved file is the normal first run: `profile` null and `next_step` with the extraction steps, not an error. A damaged file is a `ToolError` naming the problem (never file content) and suggesting a new save with `replace=true`.
+- `save_profile(profile, replace=False)`: validated through job-match-agent's `Profile`. An existing profile without `replace` is a `ToolError` telling Claude to ask the user and retry with `replace=true`; the file stays unchanged.
 - `find_jobs` (planned): search the BA, fetch the ads, run the language check and pre-score; Claude judges the fit.
 - `get_job` (planned): one ad by its ref, with its BA link and language check.
-- `get_profile` (planned): read the saved profile.
-- `save_profile` (planned): validate and save the profile Claude drafted with the job seeker.
 
 ## Layout
-One responsibility per file, under `src/job_match_mcp/`.
+One responsibility per file, under `src/job_match_mcp/`. Import job-match-agent's names from its public packages (`from job_match_agent.profile import Profile`), not from the defining module.
+- `store.py`: `default_profile_path` (XDG), `ProfileStore` (`load`, `save`), `ProfileExistsError`. Saving and validation are job-match-agent's `save_profile` and `load_profile`; never rewrite them.
+- `server.py`: the instructions and step texts, `ProfileResult`, `build_server(store)` with the tools, `main()`.
 
 ## Privacy
-- Never put a real CV or profile in the repo.
-- Tests use fictional data only.
-- The saved profile will live outside the repo, in `~/.local/share/job-match-mcp/profile.json`.
+- Never put a real CV or profile in the repo, and never read the real saved profile.
+- Tests use fictional data only (Alex Muster, the `profile` fixture in `tests/conftest.py`).
+- The saved profile lives outside the repo, in `$XDG_DATA_HOME/job-match-mcp/profile.json`, or `~/.local/share/job-match-mcp/profile.json` when XDG_DATA_HOME is unset, empty or relative.
 
 ## Tests
-- Unit tests never touch the network. Async tests use `@pytest.mark.anyio`; `tests/conftest.py` runs them on asyncio.
-- Test the server in memory: build an `MCPServer` and connect with `mcp.Client(server)`.
+- Unit tests never touch the network or the real home folder: build a `ProfileStore` under `tmp_path`, and monkeypatch `XDG_DATA_HOME` and `HOME` for the default path.
+- Async tests use `@pytest.mark.anyio`; `tests/conftest.py` runs them on asyncio.
+- Test the server in memory: `mcp.Client(build_server(store))`.
+- One test starts the server over stdio with `sys.executable` (never `uv`), so it runs in the same venv locally and in CI, inside `anyio.fail_after`.
