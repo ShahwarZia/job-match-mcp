@@ -27,6 +27,7 @@ job-match-agent = { git = "https://github.com/ShahwarZia/job-match-agent", tag =
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
