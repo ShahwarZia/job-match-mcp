@@ -142,10 +142,12 @@ def build_server(
         radius_km: RadiusKm | None = None,
         limit: Limit = DEFAULT_LIMIT,
     ) -> JobsFound:
-        """Searches the BA job board, reads every ad found and returns the best
-        by profile skill hits, with language requirements checked against the
-        profile. Without arguments it uses the profile's first search terms,
-        city and radius. Judge each job's fit yourself from these facts."""
+        """Searches the BA job board, reads every ad found and returns up to
+        limit jobs (default: all of them), with profile skill hits and language
+        requirements checked against the profile. Without arguments it uses the
+        profile's first search terms, city and radius. Jobs are ordered by skill
+        hits, which miss synonyms and other spellings ("Vue 3" does not match
+        "Vue.js"), so judge every job yourself and do not trust the order."""
         profile = require_profile()
         try:
             searches = find.plan_searches(profile, search_terms, where, radius_km)

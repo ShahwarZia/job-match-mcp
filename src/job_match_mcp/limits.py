@@ -9,8 +9,11 @@ MIN_WHERE_CHARS = 2
 MAX_WHERE_CHARS = 60
 MIN_RADIUS_KM = 0
 MAX_RADIUS_KM = 100
-DEFAULT_LIMIT = 10
 MAX_LIMIT = 30
+# Every ad read (at most MAX_ADS, 30) comes back by default: the pre-score
+# matches whole phrases, so "Vue 3" in a profile misses "Vue.js" in an ad, and
+# a strong ad can rank low.
+DEFAULT_LIMIT = MAX_LIMIT
 
 # One find_jobs run.
 RESULTS_PER_SEARCH = 25
