@@ -1,10 +1,29 @@
+from pathlib import Path
+
 import pytest
 from job_match_agent.profile import Language, Profile, Role
+
+BA_FIXTURES = Path(__file__).parent / "fixtures" / "ba"
 
 
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
+
+
+@pytest.fixture
+def replay_folder(tmp_path: Path) -> Path:
+    """A replay folder made of the recorded BA fixtures: the 27-job search
+    and the details of 13645-283946-S."""
+    folder = tmp_path / "replay"
+    (folder / "details").mkdir(parents=True)
+    (folder / "search.json").write_bytes(
+        (BA_FIXTURES / "search_v6_arbeit.json").read_bytes()
+    )
+    (folder / "details" / "13645-283946-S.json").write_bytes(
+        (BA_FIXTURES / "details_v4.json").read_bytes()
+    )
+    return folder
 
 
 @pytest.fixture

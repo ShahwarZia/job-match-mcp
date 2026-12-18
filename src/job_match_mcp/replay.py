@@ -17,6 +17,7 @@ from jobsuche_client.client import BASE_URL, DETAILS_PATH, SEARCH_PATH
 
 from job_match_mcp.limits import BA_MAX_RETRIES, BA_TIMEOUT_S, MAX_REF_CHARS
 
+REPLAY_ENV = "JOB_MATCH_MCP_REPLAY"  # the folder; unset or empty: the live BA
 SEARCH_FILE = "search.json"
 DETAILS_DIR = "details"
 

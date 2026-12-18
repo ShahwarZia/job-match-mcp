@@ -1,8 +1,11 @@
 """The MCP server: its tools and the stdio entry point. The texts Claude
 reads, other than the tool docstrings, are in messages.py."""
 
+import os
+import sys
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from job_match_agent.board import JobBoard
@@ -27,10 +30,12 @@ from job_match_mcp.messages import (
     NEEDS_PROFILE,
     NO_PLACE,
     NO_PROFILE_STEP,
+    REPLAY_NOTE,
     board_error,
     damaged,
     saved,
 )
+from job_match_mcp.replay import REPLAY_ENV, replay_board, replay_problem
 from job_match_mcp.results import JobAd, JobsFound
 from job_match_mcp.store import (
     ProfileExistsError,
@@ -52,13 +57,16 @@ def build_server(
     store: ProfileStore,
     board_factory: BoardFactory = default_board,
     clock: Callable[[], float] = time.monotonic,
+    *,
+    replay: bool = False,
 ) -> MCPServer[JobBoard]:
     """The server with its tools, reading and writing the profile in ``store``.
     ``board_factory`` makes the job board, opened once per server process;
-    ``clock`` times each find_jobs run."""
+    ``clock`` times each find_jobs run. With ``replay`` the instructions tell
+    Claude the ads come from local replay files."""
     server = MCPServer(
         SERVER_NAME,
-        instructions=INSTRUCTIONS,
+        instructions=f"{INSTRUCTIONS} {REPLAY_NOTE}" if replay else INSTRUCTIONS,
         lifespan=board_lifespan(board_factory),
     )
 
@@ -151,5 +159,17 @@ def build_server(
 
 
 def main() -> None:
-    """Runs the server over stdio with the profile at the default path."""
-    build_server(ProfileStore(default_profile_path())).run("stdio")
+    """Runs the server over stdio with the profile at the default path. With
+    JOB_MATCH_MCP_REPLAY set to a folder, the ads come from that folder; a
+    folder that cannot serve exits with a message on stderr."""
+    store = ProfileStore(default_profile_path())
+    folder = os.environ.get(REPLAY_ENV, "")
+    if not folder:
+        build_server(store).run("stdio")
+        return
+    path = Path(folder)
+    problem = replay_problem(path)
+    if problem is not None:
+        sys.exit(f"job-match-mcp: {REPLAY_ENV}: {problem}")
+    print(f"job-match-mcp: replay mode, ads from {path.resolve()}", file=sys.stderr)
+    build_server(store, replay_board(path), replay=True).run("stdio")

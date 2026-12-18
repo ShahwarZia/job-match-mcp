@@ -17,15 +17,8 @@ REF = "13645-283946-S"  # the ad in details_v4.json
 
 
 @pytest.fixture
-def folder(tmp_path: Path) -> Path:
-    folder = tmp_path / "replay"
-    (folder / "details").mkdir(parents=True)
-    search = (FIXTURES / "search_v6_arbeit.json").read_bytes()
-    (folder / "search.json").write_bytes(search)
-    (folder / "details" / f"{REF}.json").write_bytes(
-        (FIXTURES / "details_v4.json").read_bytes()
-    )
-    return folder
+def folder(replay_folder: Path) -> Path:
+    return replay_folder
 
 
 def client(folder: Path) -> JobsucheClient:
