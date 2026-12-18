@@ -21,8 +21,10 @@ REPLAY_ENV = "JOB_MATCH_MCP_REPLAY"  # the folder; unset or empty: the live BA
 SEARCH_FILE = "search.json"
 DETAILS_DIR = "details"
 
-# The BA's ref characters. No "." or "/": a ref never names another path.
-REF_PATTERN = re.compile(rf"[A-Za-z0-9_-]{{1,{MAX_REF_CHARS}}}")
+# The BA's ref characters: letters, digits, "-", "_" and "." (real refs such
+# as "19047-k61473.2021-S" have one), never "." first, so never "." or "..";
+# never "/". A ref names one file in details/, and _inside checks that too.
+REF_PATTERN = re.compile(rf"[A-Za-z0-9_-][A-Za-z0-9._-]{{0,{MAX_REF_CHARS - 1}}}")
 
 _PREFIX = urlsplit(BASE_URL).path
 _SEARCH = _PREFIX + SEARCH_PATH

@@ -64,6 +64,26 @@ async def test_raw_bytes_are_served_unchanged(folder: Path) -> None:
     assert response.content == (FIXTURES / "details_v4.json").read_bytes()
 
 
+@pytest.mark.anyio
+async def test_a_ref_with_a_dot_is_served(folder: Path) -> None:
+    ref = "19047-k61473.2021-S"  # a real BA ref, from the recorded search
+    body = (FIXTURES / "details_v4.json").read_text(encoding="utf-8")
+    (folder / "details" / f"{ref}.json").write_text(
+        body.replace(REF, ref), encoding="utf-8"
+    )
+    async with client(folder) as board:
+        details = await board.details(ref)
+    assert details.reference_number == ref
+
+
+@pytest.mark.parametrize("ref", [".", "..", ".env", "..x", ".hidden-S"])
+@pytest.mark.anyio
+async def test_a_ref_starting_with_a_dot_is_404(folder: Path, ref: str) -> None:
+    # Each would name a real file if it were served.
+    (folder / "details" / f"{ref}.json").write_text("{}", encoding="utf-8")
+    assert await details_status(folder, ref) == 404
+
+
 @pytest.mark.parametrize(
     "ref",
     [
