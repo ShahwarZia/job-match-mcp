@@ -1,0 +1,23 @@
+{
+  "referenznummer": "99999-000004-S",
+  "stellenangebotsTitel": "IT-Projektleiter (m/w/d)",
+  "firma": "Beispiel Logistik GmbH",
+  "stellenangebotsart": "ARBEIT",
+  "hauptberuf": "IT-Projektleiter/in",
+  "stellenlokationen": [
+    {
+      "adresse": {
+        "plz": "24143",
+        "ort": "Kiel",
+        "region": "SCHLESWIG_HOLSTEIN",
+        "land": "DEUTSCHLAND"
+      }
+    }
+  ],
+  "veroeffentlichungszeitraum": { "von": "2026-12-08" },
+  "eintrittszeitraum": { "von": "2027-01-01" },
+  "arbeitszeitVollzeit": true,
+  "homeofficemoeglich": false,
+  "externeURL": "https://jobs.example.org/beispiel-logistik/projektleitung",
+  "stellenangebotsBeschreibung": "## Ihre Aufgaben\n\n- Leitung von IT-Projekten in der Lagerlogistik\n- Projektmanagement nach agilen und klassischen Methoden\n- Abstimmung mit Fachabteilungen und Dienstleistern\n\n## Ihr Profil\n\n- Abgeschlossenes Studium der Wirtschaftsinformatik oder vergleichbar\n- Mehrjährige Erfahrung im Projektmanagement\n- Grundkenntnisse in SQL\n- Verhandlungssichere Deutschkenntnisse\n\n## Wir bieten\n\n- Firmenwagen zur privaten Nutzung\n- Betriebliche Altersvorsorge"
+}

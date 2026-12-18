@@ -1,4 +1,5 @@
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -9,9 +10,10 @@ from mcp import Client, StdioServerParameters
 from mcp.server import MCPServer
 from mcp.types import CallToolResult, TextContent
 
-from job_match_mcp.messages import INSTRUCTIONS, NO_PROFILE_STEP
+from job_match_mcp.messages import INSTRUCTIONS, NO_PROFILE_STEP, REPLAY_NOTE
+from job_match_mcp.replay import REPLAY_ENV
 from job_match_mcp.server import SERVER_NAME, build_server, main
-from job_match_mcp.store import ProfileStore
+from job_match_mcp.store import ProfileStore, default_profile_path
 
 STDIO_TIMEOUT_S = 30
 
@@ -146,16 +148,105 @@ async def test_save_write_failure(tmp_path: Path, profile: Profile) -> None:
     assert "cannot write the file" in text_of(result)
 
 
-def test_main_runs_over_stdio(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    calls: list[tuple[str, str]] = []
+def capture_run(monkeypatch: pytest.MonkeyPatch) -> list[tuple[MCPServer, str]]:
+    """Replaces MCPServer.run: each call records the server and transport."""
+    runs: list[tuple[MCPServer, str]] = []
 
     def fake_run(self: MCPServer, transport: str) -> None:
-        calls.append((self.name, transport))
+        runs.append((self, transport))
 
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     monkeypatch.setattr(MCPServer, "run", fake_run)
+    return runs
+
+
+@pytest.mark.parametrize("replay", [None, ""])
+def test_main_runs_over_stdio(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    replay: str | None,
+) -> None:
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    if replay is None:
+        monkeypatch.delenv(REPLAY_ENV, raising=False)
+    else:
+        monkeypatch.setenv(REPLAY_ENV, replay)  # empty: the same as unset
+    runs = capture_run(monkeypatch)
     main()
-    assert calls == [(SERVER_NAME, "stdio")]
+    [(server, transport)] = runs
+    assert (server.name, transport) == (SERVER_NAME, "stdio")
+    assert server.instructions == INSTRUCTIONS
+    assert capsys.readouterr() == ("", "")
+
+
+@pytest.mark.anyio
+async def test_main_in_replay_mode(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    replay_folder: Path,
+    profile: Profile,
+) -> None:
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    ProfileStore(default_profile_path()).save(profile, replace=False)
+    monkeypatch.setenv(REPLAY_ENV, str(replay_folder))
+    runs = capture_run(monkeypatch)
+    main()
+    [(server, transport)] = runs
+    assert transport == "stdio"
+    assert server.instructions == f"{INSTRUCTIONS} {REPLAY_NOTE}"
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err == f"job-match-mcp: replay mode, ads from {replay_folder.resolve()}\n"
+
+    async with Client(server) as client:
+        assert client.instructions is not None
+        assert REPLAY_NOTE in client.instructions
+        result = await client.call_tool("find_jobs", {"search_terms": ["Python"]})
+    # Served from the folder: the recorded search, one recorded ad.
+    assert not result.is_error
+    assert result.structured_content is not None
+    counts = result.structured_content["counts"]
+    assert (counts["found"], counts["read"], counts["gone"]) == (25, 1, 24)
+
+
+@pytest.mark.parametrize(
+    ("make", "problem"),
+    [
+        pytest.param(lambda folder: None, "is not a folder", id="missing"),
+        pytest.param(lambda folder: folder.mkdir(), "has no search.json", id="empty"),
+        pytest.param(
+            lambda folder: folder.write_text("x", encoding="utf-8"),
+            "is not a folder",
+            id="a-file",
+        ),
+    ],
+)
+def test_main_refuses_a_bad_replay_folder(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    make: Callable[[Path], object],
+    problem: str,
+) -> None:
+    folder = tmp_path / "replay"
+    make(folder)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setenv(REPLAY_ENV, str(folder))
+    runs = capture_run(monkeypatch)
+    with pytest.raises(SystemExit) as caught:
+        main()
+    # sys.exit with a text: Python prints it on stderr and exits with 1.
+    assert caught.value.code == f"job-match-mcp: {REPLAY_ENV}: {folder} {problem}"
+    assert runs == []
+    assert capsys.readouterr().out == ""
+
+
+def test_build_server_mentions_replay_only_when_on(store: ProfileStore) -> None:
+    assert build_server(store).instructions == INSTRUCTIONS
+    assert REPLAY_NOTE not in INSTRUCTIONS
+    replaying = build_server(store, replay=True).instructions
+    assert replaying == f"{INSTRUCTIONS} {REPLAY_NOTE}"
 
 
 @pytest.mark.anyio

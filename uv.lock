@@ -545,6 +545,7 @@ name = "job-match-mcp"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "httpx" },
     { name = "job-match-agent" },
     { name = "jobsuche-client" },
     { name = "mcp" },
@@ -552,7 +553,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -561,6 +561,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "httpx", specifier = ">=0.29.0" },
     { name = "job-match-agent", git = "https://github.com/ShahwarZia/job-match-agent?tag=v0.1.0" },
     { name = "jobsuche-client", git = "https://github.com/ShahwarZia/jobsuche-client?tag=v0.1.0" },
     { name = "mcp", specifier = ">=2.3,<3" },
@@ -568,7 +569,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx", specifier = ">=0.29.0" },
     { name = "mypy", specifier = ">=2.5.0" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
