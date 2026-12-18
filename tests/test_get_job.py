@@ -8,8 +8,9 @@ from mcp import Client
 from mcp.types import CallToolResult, TextContent
 
 from job_match_mcp.limits import AD_TEXT_CHARS
+from job_match_mcp.messages import NEEDS_PROFILE
 from job_match_mcp.results import JobAd
-from job_match_mcp.server import NEEDS_PROFILE, build_server
+from job_match_mcp.server import build_server
 from job_match_mcp.store import ProfileStore
 
 FRENCH = "Ihr Profil: Sehr gute Deutschkenntnisse und gute Französischkenntnisse."
@@ -141,6 +142,16 @@ async def test_gone_ad(store: ProfileStore) -> None:
     result = await call(store, FakeBoard(), "A-9")  # not listed: 404
     assert result.is_error
     assert error_text(result) == "A-9: this job ad no longer exists."
+
+
+@pytest.mark.anyio
+async def test_gone_ad_cleans_the_ref(store: ProfileStore) -> None:
+    ref = "A-\x1b[31m9\u202e"  # passes the schema: 1 to 40 characters
+    board = FakeBoard()  # not listed: 404
+    result = await call(store, board, ref)
+    assert board.details_calls == [ref]
+    assert result.is_error
+    assert error_text(result) == "A-[31m9: this job ad no longer exists."
 
 
 @pytest.mark.parametrize(

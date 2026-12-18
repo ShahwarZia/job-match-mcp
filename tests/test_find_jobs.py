@@ -9,8 +9,9 @@ from mcp import Client
 from mcp.types import CallToolResult, TextContent
 
 from job_match_mcp.limits import MAX_ADS, RESULTS_PER_SEARCH, TIME_BUDGET_S
+from job_match_mcp.messages import BOARD_DOWN, NEEDS_PROFILE, NO_PLACE
 from job_match_mcp.results import JobsFound
-from job_match_mcp.server import BOARD_DOWN, NEEDS_PROFILE, NO_PLACE, build_server
+from job_match_mcp.server import build_server
 from job_match_mcp.store import ProfileStore
 
 
@@ -76,6 +77,10 @@ async def test_schema_shows_the_caps_and_no_ctx(store: ProfileStore) -> None:
     assert (terms["items"]["minLength"], terms["items"]["maxLength"]) == (2, 80)
     where = schema["properties"]["where"]["anyOf"][0]
     assert (where["minLength"], where["maxLength"]) == (2, 60)
+    limit = schema["properties"]["limit"]
+    assert (limit["default"], limit["minimum"], limit["maximum"]) == (30, 1, 30)
+    assert tool.description is not None
+    assert "do not trust the order" in tool.description
     assert tool.annotations is not None
     assert tool.annotations.read_only_hint is True
     assert tool.annotations.open_world_hint is True
@@ -239,6 +244,26 @@ async def test_only_gone_ads_is_no_board_failure(store: ProfileStore) -> None:
 
 
 # Results
+
+
+@pytest.mark.anyio
+async def test_default_limit_returns_every_ad_read(store: ProfileStore) -> None:
+    # A strong ad can have no hit: "Vue.js" is not the profile's "Vue 3".
+    # Two searches of 20: one search keeps at most 25, the run reads 30.
+    first, second = refs("A", 20), refs("B", 20)
+    texts = {ref: "Python" for ref in first + second} | {"A-0": "Vue.js"}
+    board = FakeBoard(
+        searches={
+            "Python": [summary(ref) for ref in first],
+            "SQL": [summary(ref) for ref in second],
+        },
+        ads={ref: details(ref, description=text) for ref, text in texts.items()},
+    )
+    result = await found(store, board, {"search_terms": ["Python", "SQL"]})
+    assert result.counts.read == MAX_ADS
+    assert len(result.jobs) == MAX_ADS
+    assert result.jobs[-1].ref == "A-0"  # no hit: last, but still there
+    assert result.jobs[-1].skill_hits == []
 
 
 @pytest.mark.anyio
