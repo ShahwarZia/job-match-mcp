@@ -3,7 +3,7 @@ instructions, the next steps and the error texts."""
 
 from pathlib import Path
 
-from job_match_agent.output import GONE
+from job_match_agent.output import GONE, clean
 from job_match_agent.pipeline.fetch import NOT_FOUND
 from job_match_agent.profile import DEFAULT_RADIUS_KM, ProfileError
 from jobsuche_client import JobsucheError
@@ -64,9 +64,10 @@ def saved(path: Path) -> str:
 
 
 def board_error(ref: str, exc: JobsucheError) -> str:
-    """A BA failure for get_job, without the URL the error carries."""
+    """A BA failure for get_job, without the URL the error carries. The ref
+    passed the schema's length check only, so it is cleaned like BA text."""
     if exc.status_code == NOT_FOUND:
-        return f"{ref}: {GONE}."
+        return f"{clean(ref)}: {GONE}."
     if exc.status_code is None:
         return "The job board did not respond. Try again later."
     return f"The job board returned HTTP {exc.status_code}."

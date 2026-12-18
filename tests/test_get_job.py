@@ -144,6 +144,16 @@ async def test_gone_ad(store: ProfileStore) -> None:
     assert error_text(result) == "A-9: this job ad no longer exists."
 
 
+@pytest.mark.anyio
+async def test_gone_ad_cleans_the_ref(store: ProfileStore) -> None:
+    ref = "A-\x1b[31m9\u202e"  # passes the schema: 1 to 40 characters
+    board = FakeBoard()  # not listed: 404
+    result = await call(store, board, ref)
+    assert board.details_calls == [ref]
+    assert result.is_error
+    assert error_text(result) == "A-[31m9: this job ad no longer exists."
+
+
 @pytest.mark.parametrize(
     ("status", "message"),
     [
