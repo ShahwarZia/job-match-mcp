@@ -43,7 +43,7 @@ async def test_list_tools_and_instructions(store: ProfileStore) -> None:
     async with Client(build_server(store)) as client:
         assert client.instructions == INSTRUCTIONS
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    assert set(tools) == {"get_profile", "save_profile"}
+    assert set(tools) == {"get_profile", "save_profile", "find_jobs"}
 
     get = tools["get_profile"]
     assert get.input_schema["properties"] == {}

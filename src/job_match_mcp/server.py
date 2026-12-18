@@ -1,13 +1,23 @@
 """The MCP server: its instructions, its tools and the stdio entry point."""
 
+import time
+from collections.abc import Callable
+from typing import Any
+
 from job_match_agent.board import JobBoard
+from job_match_agent.budget import Budget
 from job_match_agent.profile import DEFAULT_RADIUS_KM, Profile, ProfileError
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel
 
+from job_match_mcp import find
+from job_match_mcp.args import Limit, RadiusKm, SearchTerms, Where
 from job_match_mcp.board import BoardFactory, board_lifespan, default_board
+from job_match_mcp.limits import DEFAULT_LIMIT, TIME_BUDGET_S
+from job_match_mcp.results import JobsFound
 from job_match_mcp.store import (
     ProfileExistsError,
     ProfileStore,
@@ -49,6 +59,17 @@ EXISTS_STEP = (
     "they agree, call save_profile again with replace=true."
 )
 
+NEEDS_PROFILE = (
+    "No profile is saved yet. Call get_profile first and follow its next_step."
+)
+
+NO_PLACE = (
+    "No place to search: the call gives no where and the profile has no city. "
+    "Ask the user where to search, then call find_jobs with where."
+)
+
+BOARD_DOWN = "The job board did not respond: every BA call failed. Try again later."
+
 
 # The structured output of get_profile. No docstring: it would become the
 # schema's description.
@@ -58,25 +79,37 @@ class ProfileResult(BaseModel):
 
 
 def build_server(
-    store: ProfileStore, board_factory: BoardFactory = default_board
+    store: ProfileStore,
+    board_factory: BoardFactory = default_board,
+    clock: Callable[[], float] = time.monotonic,
 ) -> MCPServer[JobBoard]:
     """The server with its tools, reading and writing the profile in ``store``.
-    ``board_factory`` makes the job board, opened once per server process."""
+    ``board_factory`` makes the job board, opened once per server process;
+    ``clock`` times each find_jobs run."""
     server = MCPServer(
         SERVER_NAME,
         instructions=INSTRUCTIONS,
         lifespan=board_lifespan(board_factory),
     )
 
+    def load() -> Profile | None:
+        try:
+            return store.load()
+        except ProfileError as exc:
+            raise ToolError(f"{exc}. {DAMAGED_STEP}") from None
+
+    def require_profile() -> Profile:
+        profile = load()
+        if profile is None:
+            raise ToolError(NEEDS_PROFILE)
+        return profile
+
     @server.tool(annotations=ToolAnnotations(read_only_hint=True))
     def get_profile() -> ProfileResult:
         """Returns the job seeker's saved profile. Call it first in every chat,
         before anything else. When next_step is set, no profile is saved yet:
         follow next_step."""
-        try:
-            profile = store.load()
-        except ProfileError as exc:
-            raise ToolError(f"{exc}. {DAMAGED_STEP}") from None
+        profile = load()
         if profile is None:
             return ProfileResult(profile=None, next_step=NO_PROFILE_STEP)
         return ProfileResult(profile=profile, next_step=None)
@@ -95,6 +128,38 @@ def build_server(
         except ProfileError as exc:
             raise ToolError(str(exc)) from None
         return f"Profile saved to {store.path}."
+
+    # ctx is filled in by the server, never by Claude: the annotation must be
+    # Context itself (a ``type`` alias would make it a tool argument). Any:
+    # the request type, which the tools never read.
+    @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True))
+    async def find_jobs(
+        ctx: Context[JobBoard, Any],
+        search_terms: SearchTerms | None = None,
+        where: Where | None = None,
+        radius_km: RadiusKm | None = None,
+        limit: Limit = DEFAULT_LIMIT,
+    ) -> JobsFound:
+        """Searches the BA job board, reads every ad found and returns the best
+        by profile skill hits, with language requirements checked against the
+        profile. Without arguments it uses the profile's first search terms,
+        city and radius. Judge each job's fit yourself from these facts."""
+        profile = require_profile()
+        try:
+            searches = find.plan_searches(profile, search_terms, where, radius_km)
+        except find.NoPlaceError:
+            raise ToolError(NO_PLACE) from None
+        board = ctx.request_context.lifespan_context
+        try:
+            return await find.find_jobs(
+                board,
+                profile,
+                searches,
+                limit=limit,
+                budget=Budget(TIME_BUDGET_S, clock),
+            )
+        except find.JobBoardDownError:
+            raise ToolError(BOARD_DOWN) from None
 
     return server
 

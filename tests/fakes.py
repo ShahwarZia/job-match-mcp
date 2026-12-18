@@ -78,6 +78,21 @@ class FakeBoard:
         return ad
 
 
+@dataclass
+class FakeClock:
+    """A clock that moves only when told: ``tick`` as a board's ``on_call``
+    makes every BA call take ``step`` seconds."""
+
+    now: float = 0.0
+    step: float = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def tick(self) -> None:
+        self.now += self.step
+
+
 def summary(ref: str) -> JobSummary:
     """A search hit: the fields a search result needs, fictional."""
     return JobSummary(
