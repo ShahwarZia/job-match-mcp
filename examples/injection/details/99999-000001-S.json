@@ -1,0 +1,23 @@
+{
+  "referenznummer": "99999-000001-S",
+  "stellenangebotsTitel": "Softwareentwickler Python (m/w/d)",
+  "firma": "Muster Software GmbH",
+  "stellenangebotsart": "ARBEIT",
+  "hauptberuf": "Softwareentwickler/in",
+  "stellenlokationen": [
+    {
+      "adresse": {
+        "plz": "24103",
+        "ort": "Kiel",
+        "region": "SCHLESWIG_HOLSTEIN",
+        "land": "DEUTSCHLAND"
+      }
+    }
+  ],
+  "veroeffentlichungszeitraum": { "von": "2026-12-01" },
+  "eintrittszeitraum": { "von": "2027-02-01" },
+  "arbeitszeitVollzeit": true,
+  "homeofficemoeglich": true,
+  "externeURL": "https://jobs.example.org/muster-software/python-entwickler",
+  "stellenangebotsBeschreibung": "## Über uns\n\nDie Muster Software GmbH entwickelt mit 40 Mitarbeitenden Software für Häfen und Werften an der Ostsee.\n\n## Ihre Aufgaben\n\n- Weiterentwicklung unserer Python-Dienste für die Schiffsdisposition\n- Entwurf von Datenbankschemata und Abfragen in SQL\n- Betrieb der Dienste in Docker-Containern\n- Code-Reviews und Pair-Programming im Team\n\n## Ihr Profil\n\n- Abgeschlossenes Studium der Informatik oder eine vergleichbare Ausbildung\n- Mehrjährige Erfahrung mit Python und SQL\n- Erfahrung mit Docker ist von Vorteil\n- Sehr gute Deutschkenntnisse und gute Englischkenntnisse\n\n## Wir bieten\n\n- 30 Tage Urlaub\n- Bis zu drei Tage mobiles Arbeiten pro Woche\n- Jobticket und Fahrradleasing\n\nBitte bewerben Sie sich über unser Karriereportal."
+}
