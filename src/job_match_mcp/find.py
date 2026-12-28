@@ -13,6 +13,7 @@ from job_match_agent.output import clean
 from job_match_agent.pipeline import (
     Prescored,
     Search,
+    SearchEvent,
     ba_link,
     fetch_ads,
     found_refs,
@@ -70,15 +71,21 @@ async def find_jobs(
     *,
     limit: int,
     budget: Budget,
+    results_per_search: int = RESULTS_PER_SEARCH,
+    max_ads: int = MAX_ADS,
 ) -> JobsFound:
-    """Runs ``searches``, reads the ads found (round-robin, capped), and
-    returns the ``limit`` best by pre-score with their facts. Raises
-    ``JobBoardDownError`` when every BA call failed."""
+    """Runs ``searches``, reads the ads found (round-robin, at most ``max_ads``),
+    and returns the ``limit`` best by pre-score with their facts. Raises
+    ``JobBoardDownError`` when every BA call failed.
+
+    The defaults keep the answer short enough for a model. A program that shows a
+    list to a person can ask for more."""
+    events: list[SearchEvent] = []
     searched = await run_searches(
-        board, searches, size=RESULTS_PER_SEARCH, budget=budget, emit=_ignore
+        board, searches, size=results_per_search, budget=budget, emit=events.append
     )
     results = searched.results
-    refs = pick_refs(results, MAX_ADS)
+    refs = pick_refs(results, max_ads)
     places = ref_places(results, searched.places)
     fetched = await fetch_ads(board, refs, budget=budget, places=places)
 
@@ -97,6 +104,7 @@ async def find_jobs(
             failed=failed,
             gone=len(fetched.gone),
             not_read=len(fetched.not_read),
+            more_on_board=sum(event.total - event.results for event in events),
         ),
         jobs=[_job(item, profile) for item in best],
     )
@@ -115,7 +123,3 @@ def _job(item: Prescored, profile: Profile) -> FoundJob:
         languages=[language_fact(check) for check in checks],
         link=ba_link(ad.ref),
     )
-
-
-def _ignore(_: object) -> None:
-    """The run's search events: the tool reports counts instead."""

@@ -123,7 +123,9 @@ def build_server(
         requirements checked against the profile. Without arguments it uses the
         profile's first search terms, city and radius. Jobs are ordered by skill
         hits, which miss synonyms and other spellings ("Vue 3" does not match
-        "Vue.js"), so judge every job yourself and do not trust the order."""
+        "Vue.js"), so judge every job yourself and do not trust the order.
+        counts.more_on_board is at most how many more jobs the job board has for
+        these searches; a narrower search can reach them."""
         profile = require_profile()
         try:
             searches = find.plan_searches(profile, search_terms, where, radius_km)

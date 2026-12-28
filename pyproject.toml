@@ -1,6 +1,6 @@
 [project]
 name = "job-match-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP server that lets Claude search BA Jobsuche listings and check them against your profile"
 readme = "README.md"
 license = "MIT"

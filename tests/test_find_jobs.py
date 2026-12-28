@@ -3,11 +3,13 @@ from typing import Any
 
 import pytest
 from fakes import ERROR_URL, Failure, FakeBoard, FakeClock, SearchCall, details, summary
-from job_match_agent.pipeline import ba_link
+from job_match_agent.budget import Budget
+from job_match_agent.pipeline import Search, ba_link
 from job_match_agent.profile import Profile
 from mcp import Client
 from mcp.types import CallToolResult, TextContent
 
+from job_match_mcp.find import find_jobs
 from job_match_mcp.limits import MAX_ADS, RESULTS_PER_SEARCH, TIME_BUDGET_S
 from job_match_mcp.messages import BOARD_DOWN, NEEDS_PROFILE, NO_PLACE
 from job_match_mcp.results import JobsFound
@@ -176,6 +178,39 @@ async def test_round_robin_and_the_ad_cap(store: ProfileStore) -> None:
     assert result.counts.found == 40
     assert result.counts.read == MAX_ADS
     assert result.counts.not_read == 0
+
+
+@pytest.mark.anyio
+async def test_a_program_can_read_more(profile: Profile) -> None:
+    first, second = refs("A", 60), refs("B", 60)
+    board = FakeBoard(
+        searches={
+            "Python": [summary(ref) for ref in first],
+            "SQL": [summary(ref) for ref in second],
+        },
+        ads={ref: details(ref) for ref in first + second},
+    )
+    result = await find_jobs(
+        board,
+        profile,
+        [Search("Python", "Kiel", 25), Search("SQL", "Kiel", 25)],
+        limit=80,
+        budget=Budget(TIME_BUDGET_S, FakeClock()),
+        results_per_search=50,
+        max_ads=80,
+    )
+    assert {call.size for call in board.search_calls} == {50}
+    assert (result.counts.found, result.counts.read, len(result.jobs)) == (100, 80, 80)
+    assert result.counts.more_on_board == 20  # 10 of each search
+
+
+@pytest.mark.anyio
+async def test_more_on_board(store: ProfileStore) -> None:
+    many = [summary(ref) for ref in refs("A", RESULTS_PER_SEARCH + 7)]
+    board = FakeBoard(searches={"Python": many, "SQL": Failure(500)})
+    result = await found(store, board, {"search_terms": ["Python", "SQL"]})
+    assert result.counts.found == RESULTS_PER_SEARCH
+    assert result.counts.more_on_board == 7
 
 
 @pytest.mark.anyio
