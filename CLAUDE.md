@@ -52,7 +52,7 @@ the fit. Built on mcp 2.x, job-match-agent and jobsuche-client.
   - Defaults: the profile's first 4 search terms, its city and its radius. Without a place from the call or the profile, a `ToolError` says to ask the user where to search.
   - The steps are job-match-agent's, in `run_match`'s order up to the pre-score: `run_searches` (25 results each), `pick_refs` (round-robin, at most 30), `ref_places`, `fetch_ads`, `prescore_ads`, `top(limit)` (ties keep BA order), and `check_languages` for the jobs returned. A 45 s `Budget` is checked before each BA call.
   - Returns `JobsFound`: `counts` and `jobs` (ref, title, employer, city as `job_city` with the search place, skill_hits, prescore "N of M", languages without sentences, link as `ba_link`).
-  - Counts: searches, failed_searches, found, read, failed, gone, not_read. Unlike job-match-agent, `failed` leaves out the gone ads (404), so read + failed + gone + not_read is the number of ads picked.
+  - Counts: searches, failed_searches, found, read, failed, gone, not_read, more_on_board (what the BA has for the searches beyond their results; a job that two searches find counts twice). Unlike job-match-agent, `failed` leaves out the gone ads (404), so read + failed + gone + not_read is the number of ads picked.
   - A failed search or fetch is counted, never fatal. Only when every BA call failed (every search, and every fetch other than a 404) is it a `ToolError`: the job board did not respond. Searches that answer with fetches that all fail return counts.
 - `get_job(ref)`: fetches the details once. Returns `JobAd`: ref, title, employer, city (the first), link, external_url (http or https only, else null), skill_hits, languages with their sentences, ad_text (title and description, cut to 6,000 characters) and truncated. A 404 is a `ToolError` "REF: this job ad no longer exists."; any other failure "did not respond" or "returned HTTP N", never the URL.
 
@@ -68,6 +68,8 @@ All in `limits.py`. Arguments, checked by the schema in `args.py` (strings strip
 | ref | 1 to 40 characters |
 
 The length caps keep CV text out of BA queries; do not loosen them without asking. A run: 25 results per search, 30 ads, 45 s. A BA call: 10 s timeout and one retry, so at most about 20.5 s; the budget is checked only before a call starts, so a find_jobs run ends within about 66 s.
+
+Another program that uses `find.find_jobs` can ask for more with `results_per_search` and `max_ads` (cover-letter-agent does, because a person looks through its list). The tool for Claude keeps the limits above, so that its answer stays short.
 
 ## Text from the BA
 - Every text from the BA goes through job-match-agent's `clean` (control and bidi characters out; tabs and line breaks become spaces). `ad_text` is cleaned line by line (`clean_lines` in `job.py`), so its line breaks stay.

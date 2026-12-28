@@ -48,7 +48,7 @@ The code returns facts: which profile skills an ad names, its language requireme
 |---|---|---|---|
 | `get_profile` | The saved profile, or `null` and a `next_step` that explains how to make one | Read-only | First, in every chat |
 | `save_profile` | A confirmation with the file path | Write; never replaces a profile without `replace=true` | After you confirm the profile it extracted from your CV |
-| `find_jobs` | Counts (searches, found, read, failed, gone, not read) and up to 30 jobs: ref, title, employer, city, skill hits, pre-score, language verdicts, BA link | Read-only, reaches the BA | To search; the defaults come from the profile |
+| `find_jobs` | Counts (searches, found, read, failed, gone, not read, and an upper limit of more jobs on the board) and up to 30 jobs: ref, title, employer, city, skill hits, pre-score, language verdicts, BA link | Read-only, reaches the BA | To search; the defaults come from the profile |
 | `get_job` | One ad: its facts, the language sentences, the ad text (up to 6,000 characters), the employer's own link | Read-only, reaches the BA | For one ad worth a closer look |
 
 ## Quick start

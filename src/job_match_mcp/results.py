@@ -17,7 +17,9 @@ class LanguageFact(BaseModel):
 
 
 # Counts of one find_jobs run. failed leaves out the gone ads (404), so
-# read + failed + gone + not_read is the number of ads picked.
+# read + failed + gone + not_read is the number of ads picked. more_on_board is
+# what the BA has for the searches beyond their results; a job that two searches
+# find counts twice.
 class Counts(BaseModel):
     searches: int
     failed_searches: int
@@ -26,6 +28,7 @@ class Counts(BaseModel):
     failed: int
     gone: int
     not_read: int
+    more_on_board: int
 
 
 class FoundJob(BaseModel):
